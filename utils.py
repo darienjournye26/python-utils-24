@@ -1,34 +1,35 @@
-import time
-import functools
-import logging
+import json
+import os
+from typing import Any, Dict, List
 
-logger = logging.getLogger(__name__)
+def load_json(filepath: str) -> Dict[str, Any]:
+    """Loads and parses a JSON file from disk."""
+    if not os.path.exists(filepath):
+        return {}
+    with open(filepath, 'r', encoding='utf-8') as f:
+        return json.load(f)
 
-def retry(max_attempts=3, delay=1, exceptions=(Exception,)): 
-    """Decorator for retrying network operations with exponential backoff."""
-    def decorator(func):
-        @functools.wraps(func)
-        def wrapper(*args, **kwargs):
-            attempts = 0
-            current_delay = delay
-            while attempts < max_attempts:
-                try:
-                    return func(*args, **kwargs)
-                except exceptions as e:
-                    attempts += 1
-                    if attempts >= max_attempts:
-                        logger.error(f"Failed after {max_attempts} attempts: {e}")
-                        raise
-                    
-                    logger.warning(f"Attempt {attempts} failed, retrying in {current_delay}s...")
-                    time.sleep(current_delay)
-                    current_delay *= 2
-            return None
-        return wrapper
-    return decorator
+def save_json(filepath: str, data: Dict[str, Any]) -> None:
+    """Saves a dictionary to a JSON file."""
+    with open(filepath, 'w', encoding='utf-8') as f:
+        json.dump(data, f, indent=4)
 
-@retry(max_attempts=3, delay=2)
-def fetch_data(url):
-    """Example network operation function."""
-    # Placeholder for requests.get logic
-    raise ConnectionError("Network unreachable")
+def chunk_list(data: List[Any], size: int) -> List[List[Any]]:
+    """Splits a list into smaller chunks of defined size."""
+    return [data[i:i + size] for i in range(0, len(data), size)]
+
+def ensure_dir(path: str) -> None:
+    """Creates a directory if it does not exist."""
+    if not os.path.exists(path):
+        os.makedirs(path)
+
+def flatten_dict(d: Dict[str, Any], parent_key: str = '', sep: str = '_') -> Dict[str, Any]:
+    """Flattens a nested dictionary into a single level."""
+    items = []
+    for k, v in d.items():
+        new_key = f"{parent_key}{sep}{k}" if parent_key else k
+        if isinstance(v, dict):
+            items.extend(flatten_dict(v, new_key, sep=sep).items())
+        else:
+            items.append((new_key, v))
+    return dict(items)
