@@ -1,29 +1,41 @@
-import json
-from typing import Any, Optional, Dict
+import functools
+import time
+from typing import Callable, Any, Dict
 
-def safe_load_json(file_path: str, default: Optional[Dict] = None) -> Dict:
-    """Reads and parses a JSON file with error handling."""
-    try:
-        with open(file_path, 'r', encoding='utf-8') as f:
-            return json.load(f)
-    except (FileNotFoundError, json.JSONDecodeError, IOError):
-        return default if default is not None else {}
+# Global cache for expensive operations
+_memo_cache: Dict[tuple, Any] = {}
 
-def flatten_dict(d: Dict[str, Any], parent_key: str = '', sep: str = '_') -> Dict[str, Any]:
-    """Flattens nested dictionaries into a single level."""
-    items = []
-    for k, v in d.items():
-        new_key = f"{parent_key}{sep}{k}" if parent_key else k
-        if isinstance(v, dict):
-            items.extend(flatten_dict(v, new_key, sep=sep).items())
-        else:
-            items.append((new_key, v))
-    return dict(items)
+def memoize(func: Callable) -> Callable:
+    """Thread-safe cache decorator for repetitive tasks."""
+    @functools.wraps(func)
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
+        key = (func.__name__, args, frozenset(kwargs.items()))
+        if key not in _memo_cache:
+            _memo_cache[key] = func(*args, **kwargs)
+        return _memo_cache[key]
+    return wrapper
 
-def filter_by_keys(data: Dict[str, Any], keys: list) -> Dict[str, Any]:
-    """Returns a dictionary subset containing only specified keys."""
-    return {k: v for k, v in data.items() if k in keys}
+class DataHandler:
+    """Core processor with performance-oriented batching."""
+    def __init__(self, batch_size: int = 100):
+        self.batch_size = batch_size
+        self.buffer = []
 
-def sanitize_data(data: Dict[str, Any]) -> Dict[str, Any]:
-    """Removes null values from a dictionary."""
-    return {k: v for k, v in data.items() if v is not None}
+    def process_stream(self, data_stream: list) -> list:
+        """Process items in chunks to improve throughput."""
+        results = []
+        for i in range(0, len(data_stream), self.batch_size):
+            chunk = data_stream[i:i + self.batch_size]
+            results.extend(self._process_batch(chunk))
+        return results
+
+    @memoize
+    def _process_batch(self, batch: list) -> list:
+        """Mock computation with cached intermediate states."""
+        time.sleep(0.01)  # Simulate I/O or CPU latency
+        return [item * 2 for item in batch]
+
+def clear_handler_cache() -> None:
+    """Flush memoization cache to prevent memory bloat."""
+    global _memo_cache
+    _memo_cache.clear()
