@@ -1,32 +1,31 @@
+import json
 import os
-import shutil
-from typing import List, Optional
+from typing import Any, Dict, Optional
 
-def clean_temp_directories(paths: List[str]) -> int:
-    """Removes list of directories and returns count of successes."""
-    count = 0
-    for path in paths:
-        if os.path.exists(path) and os.path.isdir(path):
-            try:
-                shutil.rmtree(path)
-                count += 1
-            except OSError:
-                continue
-    return count
+def load_json_file(path: str) -> Dict[str, Any]:
+    """Reads and parses a JSON file from disk."""
+    if not os.path.exists(path):
+        return {}
+    with open(path, 'r', encoding='utf-8') as f:
+        try:
+            return json.load(f)
+        except json.JSONDecodeError:
+            return {}
 
-def ensure_directory_structure(paths: List[str]) -> None:
-    """Ensures all provided paths exist as directories."""
-    for path in paths:
-        os.makedirs(path, exist_ok=True)
+def save_json_file(path: str, data: Dict[str, Any]) -> bool:
+    """Serializes data to a JSON file."""
+    try:
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(data, f, indent=4)
+        return True
+    except (IOError, TypeError):
+        return False
 
-def format_path_list(paths: List[str]) -> List[str]:
-    """Normalizes path strings for system consistency."""
-    return [os.path.normpath(p) for p in paths]
+def chunk_list(data: list, size: int):
+    """Yields successive chunks from a list."""
+    for i in range(0, len(data), size):
+        yield data[i:i + size]
 
-class FileSystemHelper:
-    """Helper for robust filesystem operations."""
-    @staticmethod
-    def get_file_size_mb(filepath: str) -> float:
-        if not os.path.isfile(filepath):
-            return 0.0
-        return os.path.getsize(filepath) / (1024 * 1024)
+def get_env_variable(key: str, default: Optional[str] = None) -> str:
+    """Fetches environment variable with fallback."""
+    return os.environ.get(key, default) if default is not None else os.environ.get(key, '')
