@@ -1,35 +1,30 @@
-import json
-import os
-from typing import Any, Dict, List
+import time
+import functools
+import logging
+from typing import Callable, Any, Type, Tuple
 
-def load_json(filepath: str) -> Dict[str, Any]:
-    """Loads and parses a JSON file from disk."""
-    if not os.path.exists(filepath):
-        return {}
-    with open(filepath, 'r', encoding='utf-8') as f:
-        return json.load(f)
+logger = logging.getLogger(__name__)
 
-def save_json(filepath: str, data: Dict[str, Any]) -> None:
-    """Saves a dictionary to a JSON file."""
-    with open(filepath, 'w', encoding='utf-8') as f:
-        json.dump(data, f, indent=4)
+def retry(exceptions: Tuple[Type[Exception], ...], max_retries: int = 3, delay: float = 1.0) -> Callable:
+    """Decorator for retrying network operations on specific exceptions."""
+    def decorator(func: Callable) -> Callable:
+        @functools.wraps(func)
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
+            last_exception = None
+            for attempt in range(max_retries):
+                try:
+                    return func(*args, **kwargs)
+                except exceptions as e:
+                    last_exception = e
+                    logger.warning(f"Attempt {attempt + 1} failed: {e}. Retrying in {delay}s...")
+                    time.sleep(delay)
+            
+            logger.error(f"All {max_retries} retries exhausted.")
+            raise last_exception
+        return wrapper
+    return decorator
 
-def chunk_list(data: List[Any], size: int) -> List[List[Any]]:
-    """Splits a list into smaller chunks of defined size."""
-    return [data[i:i + size] for i in range(0, len(data), size)]
-
-def ensure_dir(path: str) -> None:
-    """Creates a directory if it does not exist."""
-    if not os.path.exists(path):
-        os.makedirs(path)
-
-def flatten_dict(d: Dict[str, Any], parent_key: str = '', sep: str = '_') -> Dict[str, Any]:
-    """Flattens a nested dictionary into a single level."""
-    items = []
-    for k, v in d.items():
-        new_key = f"{parent_key}{sep}{k}" if parent_key else k
-        if isinstance(v, dict):
-            items.extend(flatten_dict(v, new_key, sep=sep).items())
-        else:
-            items.append((new_key, v))
-    return dict(items)
+# Example usage helper
+def execute_with_retry(func: Callable, *args: Any, **kwargs: Any) -> Any:
+    """Direct wrapper for executing calls with logic."""
+    return retry((ConnectionError, TimeoutError))(func)(*args, **kwargs)
