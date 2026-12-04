@@ -1,33 +1,28 @@
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Union
 
-def deep_flatten(items: List[Any], separator: str = '.') -> Dict[str, Any]:
+def flatten_dict(data: Dict[str, Any], parent_key: str = '', sep: str = '_') -> Dict[str, Any]:
     """Flattens a nested dictionary into a single-level dictionary."""
-    items_flat = {}
-
-    def _recurse(current: Any, prefix: str = '') -> None:
-        if isinstance(current, dict):
-            for key, value in current.items():
-                new_key = f"{prefix}{separator}{key}" if prefix else key
-                _recurse(value, new_key)
-        elif isinstance(current, list):
-            for i, value in enumerate(current):
-                _recurse(value, f"{prefix}{separator}{i}")
+    items = []
+    for key, value in data.items():
+        new_key = f"{parent_key}{sep}{key}" if parent_key else key
+        if isinstance(value, dict):
+            items.extend(flatten_dict(value, new_key, sep=sep).items())
         else:
-            items_flat[prefix] = current
+            items.append((new_key, value))
+    return dict(items)
 
-    _recurse(items)
-    return items_flat
+def filter_by_keys(data: List[Dict[str, Any]], keys: List[str]) -> List[Dict[str, Any]]:
+    """Filters a list of dictionaries to only include specified keys."""
+    return [{k: d[k] for k in keys if k in d} for d in data]
 
-def sanitize_data(data: Dict[str, Any], keys_to_mask: Optional[List[str]] = None) -> Dict[str, Any]:
-    """Removes sensitive keys from a dictionary based on a provided list."""
-    if not keys_to_mask:
-        return data
+def chunk_list(data: List[Any], size: int) -> List[List[Any]]:
+    """Splits a list into smaller lists of fixed size."""
+    if size <= 0:
+        raise ValueError("Chunk size must be greater than zero")
+    return [data[i:i + size] for i in range(0, len(data), size)]
 
-    return {k: ('***' if k in keys_to_mask else v) for k, v in data.items()}
-
-def batch_process(data: List[Any], batch_size: int) -> List[List[Any]]:
-    """Chunks a list into smaller sub-lists of a specified size."""
-    if batch_size <= 0:
-        raise ValueError("batch_size must be a positive integer")
-    
-    return [data[i : i + batch_size] for i in range(0, len(data), batch_size)]
+def sanitize_input(data: Any, default: Any = None) -> Any:
+    """Returns data if present, otherwise returns a default value."""
+    if data is None or data == '':
+        return default
+    return data
